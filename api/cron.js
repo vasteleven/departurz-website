@@ -6,7 +6,7 @@
 //  - Kit: enrolls any client not yet subscribed; checks open Square payment links
 //  - review rooms: picks up files dropped into each project's For review folder and tells the client
 //  - books: rebuilds Money in and Crew pay in the DEPARTURZ Books sheet
-//  - Nate's morning email: today, tomorrow, and everything waiting on him
+//  - Nate's morning email: today, tomorrow, and everything waiting on him (invoices only on Wednesdays)
 import { env, json, lower, today, daysBetween, esc, firstName, money } from './_lib/util.js';
 import { load, patch, emails, isOff } from './_lib/roster.js';
 import { send, NOTIFY } from './_lib/mail.js';

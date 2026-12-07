@@ -1,4 +1,6 @@
-// Nate's morning email: one look at the day. Goes to the owner(s) on the Team tab (or DIGEST_TO), once a day.
+// Nate's morning email: one look at the day. Goes to the owner(s) on the Team tab (or DIGEST_TO).
+// Invoices (what's due or late, and payments to check and mark paid) only go out on Wednesdays. On other days the
+// email is sent only when something else needs him (a shoot, a booking, a cut, hours, a late item).
 import { env, lower, today, esc, money, addDays, daysBetween } from './util.js';
 import { load, emails, roleOf, isOff } from './roster.js';
 import { send, NOTIFY, siteUrl } from './mail.js';
@@ -22,6 +24,7 @@ export async function morningEmail(log, { force = false } = {}) {
   const pname = code => { const p = proj(code); return [code, p.title].filter(Boolean).join(' · '); };
   const crewName = e => (t.Team.find(r => lower(r.email) === lower(e) || lower(r.name) === lower(e)) || {}).name || e;
   const tm = addDays(td, 1);
+  const invoiceDay = new Date(td + 'T12:00:00Z').getUTCDay() === 3;   // Wednesday
   const sections = [], counts = {};
 
   // today and tomorrow, across every active project
@@ -49,7 +52,7 @@ export async function morningEmail(log, { force = false } = {}) {
   hours.forEach(p => yours.push(`Hours to approve: <b>${esc(money(num(p.amount)))}</b> from ${esc(crewName(p.email))} ${dim(p.label || '')}`));
   const payNow = t.Payouts.filter(p => lower(p.status) === 'pending' && day(p.date) && day(p.date) <= td);
   payNow.forEach(p => yours.push(`Pay today: <b>${esc(money(num(p.amount)))}</b> to ${esc(crewName(p.email))} ${dim(p.label || '')}`));
-  const zelle = c.Invoices.filter(i => lower(i.status) === 'sent');
+  const zelle = invoiceDay ? c.Invoices.filter(i => lower(i.status) === 'sent') : [];
   zelle.forEach(i => yours.push(`Check your ${esc(i.via || 'account')}: <b>${esc(money(num(i.amount)))}</b> ${dim(pname(i.project_code) + ' · ' + (i.no || ''))}, then mark it paid`));
   counts.yours = yours.length;
   if (yours.length) sections.push(H(`Waiting on you (${yours.length})`) + UL(yours));
@@ -62,7 +65,8 @@ export async function morningEmail(log, { force = false } = {}) {
   if (news.length) sections.push(H('Since yesterday') + UL(news));
 
   // money coming in
-  const due = c.Invoices.filter(i => lower(i.status || 'due') === 'due' && day(i.due) && day(i.due) <= addDays(td, 3)).sort((a, b) => day(a.due).localeCompare(day(b.due)));
+  // Wednesdays only: everything late, plus what falls due before next Wednesday
+  const due = !invoiceDay ? [] : c.Invoices.filter(i => lower(i.status || 'due') === 'due' && day(i.due) && day(i.due) <= addDays(td, 6)).sort((a, b) => day(a.due).localeCompare(day(b.due)));
   if (due.length) sections.push(H('Invoices') + UL(due.map(i => `<b>${esc(money(num(i.amount)))}</b> ${esc(i.label || i.no || '')} ${dim(pname(i.project_code))} · ${day(i.due) < td ? `<b style="color:#C2412D">${daysBetween(i.due, td)} days late</b>` : day(i.due) === td ? 'due today' : 'due ' + esc(pretty(day(i.due)))}`)));
 
   // where things are stuck
@@ -76,6 +80,7 @@ export async function morningEmail(log, { force = false } = {}) {
   if (stuck.length) sections.push(H('Running late') + UL(stuck.slice(0, 15)) + (stuck.length > 15 ? `<p style="margin:6px 0 0">${dim(`and ${stuck.length - 15} more`)}</p>` : ''));
 
   const bits = [counts.shoots && `${counts.shoots} shoot${counts.shoots === 1 ? '' : 's'}`, counts.yours && `${counts.yours} thing${counts.yours === 1 ? '' : 's'} waiting on you`].filter(Boolean);
+  if (!sections.length && !invoiceDay && !force) { log.push('morning email: nothing to send'); return; }
   const subject = `Your day, ${pretty(td)}${bits.length ? ': ' + bits.join(', ') : ''}`;
   await send({
     to, subject, heading: 'Good morning',

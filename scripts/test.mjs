@@ -311,6 +311,23 @@ await ok('daily letters go out once', async () => {
   const b = await (await cron.GET(new Request('http://test.local/api/cron', { headers: { authorization: 'Bearer cron' } }))).json();
   assert.deepEqual(b.sent, [], 'nothing sent twice');
 });
+await ok('invoice reminders go in the morning email on Wednesdays only', async () => {
+  const { morningEmail } = await import('../api/_lib/digest.js');
+  const { load, patch } = await import('../api/_lib/roster.js');
+  const inv = (await load('clients', true)).Invoices.find(i => i.no === 'DPZ-0142-P3');
+  await patch('clients', 'Invoices', inv._row, { due: '2026-11-02' });             // long overdue
+  const Real = Date;
+  const run = async iso => {
+    const t = new Real(iso).getTime(), before = mock.store.mail.length;
+    globalThis.Date = class extends Real { constructor(...a) { super(...(a.length ? a : [t])); } static now() { return t; } };
+    try { await morningEmail([]); } finally { globalThis.Date = Real; }
+    return mock.store.mail.slice(before).filter(m => /^Your day/.test(m.subject));
+  };
+  const wed = await run('2026-12-09T16:00:00Z'), thu = await run('2026-12-10T16:00:00Z');
+  assert.equal(wed.length, 1, 'Wednesday always sends');
+  assert.match(wed[0].html, />Invoices</); assert.match(wed[0].html, /days late/);
+  assert.ok(thu.every(m => !/>Invoices</.test(m.html) && !/days late/.test(m.html) && !/mark it paid/.test(m.html)), 'no invoices on Thursday');
+});
 await ok('sign out ends the session', async () => {
   await call('POST', 'auth/logout', {}, C);
   assert.equal((await call('GET', 'portal', null, C)).status, 401);

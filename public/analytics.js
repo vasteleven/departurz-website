@@ -1,8 +1,19 @@
-/* Google Analytics 4 for the public pages (not the client portal).
+/* Visitor counting for the public pages (not the client portal).
+   1. Vercel Web Analytics: page views, visitors, top pages, where people came from, countries and devices. No cookies.
+      It counts once Analytics is switched on for the project in the Vercel dashboard.
+   2. Google Analytics 4, for the paths people take and where they leave.
    Paste the Measurement ID from Google Analytics (Admin > Data streams > your web stream, it starts with G-) into GA_ID.
    While GA_ID is empty nothing loads. Visitors whose browser sends Global Privacy Control are never tracked.
    Any link or button with data-track="label" also sends a "link_click" event with that label, so the link page
    shows which button people tap. */
+(function(){
+  "use strict";
+  if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    window.va = window.va || function(){ (window.vaq = window.vaq || []).push(arguments); };
+    var v = document.createElement('script'); v.defer = true; v.src = '/_vercel/insights/script.js';
+    document.head.appendChild(v);
+  }
+})();
 (function(){
   "use strict";
   var GA_ID = '';
