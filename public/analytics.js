@@ -25,7 +25,7 @@
 })();
 (function(){
   "use strict";
-  var GA_ID = '';
+  var GA_ID = 'G-YKGNCP29EF';   // DEPARTURZ account > departurz.com property (departurzedits@gmail.com)
   window.dzTrack = window.dzTrack || function(){};
   if (!GA_ID || navigator.globalPrivacyControl === true) return;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;
